@@ -138,7 +138,10 @@ static String server_base() {
     if (!host.endsWith(".local")) return url;
     if (server_found.length()) return server_found;
     if (!mdns_started) mdns_started = MDNS.begin("deskdisplay");
-    IPAddress ip = MDNS.queryHost(host.substring(0, host.length() - 6), 1500);
+    IPAddress ip;
+    for (int attempt = 0; attempt < 3 && ip == IPAddress(); attempt++) {  // the first ask after start-up often goes unanswered
+        ip = MDNS.queryHost(host.substring(0, host.length() - 6), 1200);
+    }
     if (ip == IPAddress()) {
         Serial.printf("server: could not find %s on the network\n", host.c_str());
         return "";
