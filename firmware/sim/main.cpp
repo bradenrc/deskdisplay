@@ -18,6 +18,7 @@
 #include <string>
 #include <vector>
 
+#include <SDL2/SDL.h>
 #include "app.h"
 #include "lvgl.h"
 #include "desk_platform.h"
@@ -191,10 +192,38 @@ int main(int argc, char** argv) {
     lv_sdl_window_create(SCREEN_W, SCREEN_H);
     lv_sdl_mouse_create();
     app::init();
-    printf("Showing data from %s. Drag left or right to change pages.\n",
+    printf("Showing data from %s. Swipe left or right to change pages.\n",
            fixtures.empty() ? server.c_str() : fixtures.c_str());
+    // DESK_SWIPE_TEST=1: drags the "finger" across the window and prints the page after each
+    // swipe, then exits. Checks that swipes change page without anyone at the mouse.
+    const bool swipe_test = getenv("DESK_SWIPE_TEST") != nullptr;
+    const uint32_t began = plat::millis();
+    int phase = 0;
     while (true) {
         uint32_t wait = lv_timer_handler();
         usleep((wait > 20 ? 20 : wait < 1 ? 1 : wait) * 1000);
+        if (!swipe_test) continue;
+        // left, left, right, then up and down (which must not change page)
+        static const int moves[5][4] = {{800, 300, 250, 300}, {800, 300, 250, 300}, {250, 300, 800, 300},
+                                        {500, 450, 500, 150}, {500, 150, 500, 450}};
+        uint32_t t = plat::millis() - began;
+        if (phase < 5 && t > 2500 + (uint32_t)phase * 1500) {
+            const int* m = moves[phase];
+            SDL_Event e = {};
+            e.type = SDL_MOUSEBUTTONDOWN; e.button.windowID = 1; e.button.button = SDL_BUTTON_LEFT;
+            e.button.x = m[0]; e.button.y = m[1]; SDL_PushEvent(&e);
+            for (int i = 1; i <= 12; i++) {
+                lv_timer_handler(); usleep(15000);
+                SDL_Event mv = {}; mv.type = SDL_MOUSEMOTION; mv.motion.windowID = 1; mv.motion.state = SDL_BUTTON_LMASK;
+                mv.motion.x = m[0] + (m[2] - m[0]) * i / 12; mv.motion.y = m[1] + (m[3] - m[1]) * i / 12; SDL_PushEvent(&mv);
+            }
+            lv_timer_handler(); usleep(15000);
+            e.type = SDL_MOUSEBUTTONUP; e.button.x = m[2]; e.button.y = m[3]; SDL_PushEvent(&e);
+            for (int i = 0; i < 20; i++) { lv_timer_handler(); usleep(15000); }
+            printf("swipe %d: page %d\n", phase + 1, app::active_page());
+            fflush(stdout);
+            phase++;
+        }
+        if (phase == 5) return 0;
     }
 }

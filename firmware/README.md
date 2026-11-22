@@ -31,8 +31,9 @@ make deps
 make run
 ```
 
-`make run` opens a window fed by the server at `http://localhost:8080`. Drag left or right
-with the mouse to change pages; the mouse acts as the finger.
+`make run` opens a window fed by the server at `http://localhost:8080`. Swipe left or right
+with the mouse to change pages; the mouse acts as the finger. Pages change in one step, not
+by sliding: redrawing a whole screen many times a second is too slow on the board.
 
 | Command | What it does |
 |---|---|
@@ -40,6 +41,7 @@ with the mouse to change pages; the mouse acts as the finger.
 | `make demo` | Canned data from `fixtures/`, no server needed |
 | `make shots` | Render every page to `build/shots/*.png` (canned data) |
 | `make shots LIVE=1` | The same, with live data |
+| `DESK_SWIPE_TEST=1 build/deskdisplay-sim --fixtures fixtures` | Swipes by itself and prints the page after each, to check page changes |
 
 ## Layout
 

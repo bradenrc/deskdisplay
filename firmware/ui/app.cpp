@@ -94,7 +94,7 @@ void rotate() {
     printf("screen: %s -> %s\n", PAGE_NAMES[current], PAGE_NAMES[next]);
     fflush(stdout);
 #endif
-    lv_tileview_set_tile_by_index(tileview, next, 0, LV_ANIM_ON);
+    lv_tileview_set_tile_by_index(tileview, next, 0, LV_ANIM_OFF);
     page_seen = next;
     page_since = plat::millis();
 }
@@ -159,11 +159,23 @@ void init() {
     lv_obj_set_style_bg_color(tileview, col(C_BG), 0);
     lv_obj_set_scrollbar_mode(tileview, LV_SCROLLBAR_MODE_OFF);
     for (int i = 0; i < PAGE_COUNT; i++) {
-        tiles[i] = lv_tileview_add_tile(tileview, i, 0, LV_DIR_HOR);
+        // LV_DIR_NONE: pages do not slide under the finger. Redrawing a whole screen many times a
+        // second is too slow on the board, so a swipe changes page in one step instead (below).
+        tiles[i] = lv_tileview_add_tile(tileview, i, 0, LV_DIR_NONE);
         lv_obj_remove_flag(tiles[i], LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_set_style_bg_color(tiles[i], col(C_BG), 0);
         lv_obj_set_style_bg_opa(tiles[i], LV_OPA_COVER, 0);
     }
+    lv_obj_add_event_cb(
+        screen,
+        [](lv_event_t*) {
+            lv_indev_t* indev = lv_indev_active();
+            if (!indev) return;
+            lv_dir_t dir = lv_indev_get_gesture_dir(indev);
+            int step = dir == LV_DIR_LEFT ? 1 : dir == LV_DIR_RIGHT ? -1 : 0;
+            if (step) app::show_page(app::active_page() + step);
+        },
+        LV_EVENT_GESTURE, nullptr);
     dashboard::build(tiles[PAGE_DASHBOARD]);
     tasks::build(tiles[PAGE_TASKS]);
     markets::build(tiles[PAGE_MARKETS]);
