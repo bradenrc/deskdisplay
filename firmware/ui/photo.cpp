@@ -2,7 +2,7 @@
 #include <cstring>
 
 #include "app.h"
-#include "platform.h"
+#include "desk_platform.h"
 #include "theme.h"
 
 extern "C" {

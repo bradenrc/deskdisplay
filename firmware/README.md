@@ -53,7 +53,7 @@ with the mouse to change pages; the mouse acts as the finger.
 | `tools/make_fixtures.py` | Regenerates the sample data using the server's own code. |
 | `lv_conf.h` | LVGL settings shared by both targets. |
 
-`ui/platform.h` lists the three things each target must provide: an HTTP GET, a
+`ui/desk_platform.h` lists the three things each target must provide: an HTTP GET, a
 millisecond clock, and a large-buffer allocator. The simulator's versions are in
 `sim/main.cpp`.
 
@@ -86,8 +86,8 @@ millisecond clock, and a large-buffer allocator. The simulator's versions are in
 `tank/board_7b.h`, which was written for this exact board; `esp32/src/main.cpp` adds Wi-Fi,
 HTTP and the glue to the interface.
 
-**Status: it compiles (about 2 MB, last built with the Tasks screen and screen changing), and has
-been flashed to the board: the panel and touch controller start. Not yet tuned.**
+**Status: it compiles (about 2 MB, last built with the Tasks screen and screen changing), and runs
+on the board: panel, touch, Wi-Fi and live data from the server.**
 
 ```bash
 cp esp32/src/secrets.example.h esp32/src/secrets.h   # then set Wi-Fi name, password, server address
@@ -113,4 +113,10 @@ Things to know for first power-up:
 - **Brief pauses.** Network requests run on the same thread as the screen, so the display
   freezes for a moment while a photo downloads.
 - **Server address.** `SERVER_URL` must be the server's address on your network. To the
-  ESP32, `localhost` means the ESP32 itself.
+  ESP32, `localhost` means the ESP32 itself. A `.local` name works too
+  (`http://my-mac.local:8080`) and keeps working when the server's address changes.
+- **Wi-Fi must be 2.4 GHz.** If the board does not connect, its serial log (`pio device
+  monitor`) gives the reason for each failed attempt and lists the networks it can see.
+- **Memory.** Everything but the smallest allocations is sent to the 8 MB of external memory
+  (`heap_caps_malloc_extmem_enable` in `main.cpp`); Wi-Fi needs the small internal memory to
+  itself. The log prints both once a minute.

@@ -6,4 +6,4 @@
 
 // The desk companion server. Use the machine's address on your network, not "localhost":
 // to the ESP32, localhost is the ESP32 itself. No trailing slash.
-#define SERVER_URL "http://192.168.1.10:8080"
+#define SERVER_URL "http://192.168.1.10:8080"  // or a name: "http://my-mac.local:8080"

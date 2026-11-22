@@ -15,6 +15,8 @@
 #endif
 #ifndef WIFI_NAME
 #define WIFI_NAME       ""
+#endif
+#ifndef WIFI_PASSWORD   // the desk display's secrets.h sets this one; never blank it out
 #define WIFI_PASSWORD   ""
 #endif
 #ifndef WIFI_NAME_2

@@ -14,7 +14,7 @@
 
 #include "app.h"
 #include "lvgl.h"
-#include "platform.h"
+#include "desk_platform.h"
 
 #include "settings.h"
 #include "tank.h"

@@ -20,7 +20,7 @@
 
 #include "app.h"
 #include "lvgl.h"
-#include "platform.h"
+#include "desk_platform.h"
 #include "theme.h"
 
 namespace {

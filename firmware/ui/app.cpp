@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <cstring>
 
-#include "platform.h"
+#include "desk_platform.h"
 #include "theme.h"
 
 namespace {
