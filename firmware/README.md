@@ -86,8 +86,8 @@ millisecond clock, and a large-buffer allocator. The simulator's versions are in
 `tank/board_7b.h`, which was written for this exact board; `esp32/src/main.cpp` adds Wi-Fi,
 HTTP and the glue to the interface.
 
-**Status: it compiles (about 2 MB, last built with the Tasks screen and screen changing), but
-has not been run on the board yet.**
+**Status: it compiles (about 2 MB, last built with the Tasks screen and screen changing), and has
+been flashed to the board: the panel and touch controller start. Not yet tuned.**
 
 ```bash
 cp esp32/src/secrets.example.h esp32/src/secrets.h   # then set Wi-Fi name, password, server address
@@ -99,8 +99,10 @@ cd esp32 && pio run -t upload && pio device monitor
 
 Things to know for first power-up:
 
-- **Use the board's UART port**, not the one labelled USB, and check its small UART
-  selection switch if uploads fail with "No serial data received".
+- **Use the board's UART port**, not the one labelled USB. Beside it is a small slide switch
+  that chooses which UART the port is wired to. In the wrong position the computer still sees
+  a serial port, but uploads fail with "No serial data received" and the log is silent: move
+  the slider and try again. (Seen on first power-up; the USB port did not appear at all.)
 - **Screen checks.** `tank/README.md` points to the original project, whose README has a
   step-by-step checklist for a new board (backlight direction, colour order, flicker). The
   matching settings are at the bottom of `tank/settings.h`: `BACKLIGHT_INVERTED`,
