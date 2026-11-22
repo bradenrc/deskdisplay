@@ -99,6 +99,24 @@ void rotate() {
     page_since = plat::millis();
 }
 
+// A swipe is judged from where the finger went down and where it lifted: far enough sideways,
+// and clearly more sideways than up or down (so scrolling the task list does not change page).
+void watch_swipe(lv_timer_t*) {
+    static bool down = false;
+    static lv_point_t from, last;
+    lv_indev_t* finger = lv_indev_get_next(nullptr);
+    if (!finger) return;
+    bool pressed = lv_indev_get_state(finger) == LV_INDEV_STATE_PRESSED;
+    if (pressed) {
+        lv_indev_get_point(finger, &last);
+        if (!down) from = last;
+    } else if (down) {
+        int dx = last.x - from.x, dy = last.y - from.y;
+        if (LV_ABS(dx) > 90 && LV_ABS(dx) > 2 * LV_ABS(dy)) app::show_page(app::active_page() + (dx < 0 ? 1 : -1));
+    }
+    down = pressed;
+}
+
 void poll(lv_timer_t*) {
     std::vector<uint8_t> body;
     Model fresh;
@@ -166,16 +184,7 @@ void init() {
         lv_obj_set_style_bg_color(tiles[i], col(C_BG), 0);
         lv_obj_set_style_bg_opa(tiles[i], LV_OPA_COVER, 0);
     }
-    lv_obj_add_event_cb(
-        screen,
-        [](lv_event_t*) {
-            lv_indev_t* indev = lv_indev_active();
-            if (!indev) return;
-            lv_dir_t dir = lv_indev_get_gesture_dir(indev);
-            int step = dir == LV_DIR_LEFT ? 1 : dir == LV_DIR_RIGHT ? -1 : 0;
-            if (step) app::show_page(app::active_page() + step);
-        },
-        LV_EVENT_GESTURE, nullptr);
+    lv_timer_create(watch_swipe, 20, nullptr);
     dashboard::build(tiles[PAGE_DASHBOARD]);
     tasks::build(tiles[PAGE_TASKS]);
     markets::build(tiles[PAGE_MARKETS]);
