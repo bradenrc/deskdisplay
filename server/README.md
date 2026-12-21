@@ -20,6 +20,25 @@ three steps for the rest. No Google Cloud project is needed.
 The container runs as user id 1000 and writes to `./data`. On Linux, if `./data` is owned
 by a different user, run `sudo chown -R 1000:1000 data`.
 
+## Running it on the Home Assistant box
+
+The server lives on the Home Assistant machine (192.168.1.5), as a plain Docker container
+named `desk-companion` beside Home Assistant's own, so it is up whenever that box is. Its
+config and data are in `/share/desk-companion` there. It is not a Home Assistant add-on, so it
+does not appear in the Add-ons list; it restarts by itself after a reboot.
+
+```bash
+./deploy.sh
+```
+
+builds the current code on this machine for the box's processor, sends the image over ssh
+and swaps the container. The box's data and config are never copied over or touched, and the
+image that was running is kept: `./deploy.sh braden@192.168.1.5 rollback` goes back to it.
+It needs key-based ssh to the box (the SSH add-on's login, with `sudo`).
+
+Do not also run a copy against the same data elsewhere. `docker compose up` on a laptop is for
+development with its own `data/` folder.
+
 ## 1. Calendar: a private iCal link
 
 In Google Calendar open **Settings**, choose the calendar under **Settings for my
