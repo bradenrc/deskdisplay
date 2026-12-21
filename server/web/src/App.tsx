@@ -266,7 +266,7 @@ export default function App() {
         </div>
       </DndContext>
 
-      <footer><a href="/setup">Server setup</a></footer>
+      <footer><a href="/display">Desk display</a> · <a href="/setup">Server setup</a></footer>
 
       {display && <DisplayDialog onClose={() => setDisplay(false)} />}
       {dialog && board.widgets[dialog] && (

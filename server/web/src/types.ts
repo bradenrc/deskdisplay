@@ -24,7 +24,7 @@ export interface AgendaEvent {
   travel: null | { drive_minutes: number; leave_label: string; leave_ampm: string; urgency: string };
 }
 export interface Dash {
-  time: { timezone: string };
+  time: { timezone: string; epoch: number };
   agenda: null | {
     events: AgendaEvent[]; all_day: string[]; tomorrow: AgendaEvent[]; tomorrow_total: number;
     free_after: null | { label: string; ampm: string };
@@ -49,4 +49,7 @@ export interface Dash {
     total: number; more: number;
   };
   photos: { count: number };
+  news: { title: string; source: string; age: string }[];
+  night: boolean;  // the server's quiet hours
+  display: { clock: string; rotation: Rotation };
 }

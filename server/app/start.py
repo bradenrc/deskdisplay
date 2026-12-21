@@ -538,6 +538,8 @@ def register(app, core, web_dir: Path) -> None:
     if (web_dir / "assets").is_dir():
         app.mount("/assets", StaticFiles(directory=web_dir / "assets"), name="assets")
 
+    # "/" is the start page; "/display" is the same app showing the desk display, full screen.
+    @app.get("/display", response_class=HTMLResponse, include_in_schema=False)
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
     def home():
         index = web_dir / "index.html"

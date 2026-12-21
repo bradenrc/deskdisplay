@@ -189,6 +189,26 @@ from 15 seconds to 30 minutes, or not at all. A touch holds the display on the c
 for at least a minute. Unticked screens can still be reached by swiping, and with a single
 screen ticked the display returns to it. The choice is kept in `data/settings.json`.
 
+## The display as a web page
+
+`http://<server>:8080/display` is the desk display itself in a browser, for a phone or tablet
+left on a stand: the Home, Tasks, Markets and Photo screens, swipes to change screen, the
+night clock, and the same "Desk display…" setting for changing screens by itself.
+
+- **It fits itself to the screen.** The layout is worked out from the window's size and shape
+  and re-arranges on the spot: three columns on a phone on its side, two on a tablet or
+  monitor, one when held upright. Nothing is set per device.
+- **Full screen.** On a touch device the first touch takes the page full screen. A kiosk
+  browser (Fully Kiosk Browser, say) does the same and also starts the page at power-on.
+- **Staying awake.** A page can only ask the browser to keep the screen on from a secure
+  (https) address, which this server does not have. Use the kiosk browser's setting, or
+  Android's "Stay awake" while charging (Developer options).
+- **Burn-in.** Everything shifts by a few pixels every couple of minutes, and the night clock
+  drifts further, so an always-on OLED screen is not left with a ghost image.
+- Screens with nothing to show (no tasks connected, no symbols, no photos) are left out.
+  The aquarium exists only on the ESP32. `?night=1` on the address shows the night clock at
+  any hour.
+
 Site icons are fetched once by the server and kept in `data/icons`. Feeds are read by the
 server, only for feeds saved on the page, and only from public web addresses.
 

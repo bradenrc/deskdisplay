@@ -1,0 +1,168 @@
+/* The desk display page. Everything is sized in em from one number, the font size of .dd,
+   which is worked out from the window: so the whole page scales with the screen, and the
+   blocks below re-arrange it for the screen's shape. Always dark, whatever the device prefers. */
+.dd {
+  --bg: #0b0b0b; --panel: #161615; --line: #2c2c2a; --text: #f1efe8; --muted: #b4b2a9; --dim: #888780;
+  --faint: #5f5e5a; --amber: #ef9f27; --ambertext: #fac775; --red: #e24b4a; --redtext: #f09595;
+  --green: #5dcaa5; --blue: #85b7eb; --news: #18222e; --newsbtn: #25364a; --snow: #122a36; --live: #331a1a;
+  position: fixed; inset: 0; overflow: hidden; background: var(--bg); color: var(--text);
+  font: 400 clamp(11px, min(1.9vw, 3.3vh), 40px)/1.3 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  user-select: none; -webkit-user-select: none; touch-action: pan-y; cursor: default;
+  -webkit-tap-highlight-color: transparent;
+}
+.dd *, .dd *::before { box-sizing: border-box; }
+.dd h1, .dd h2, .dd p { margin: 0; font: inherit; }
+.dd small { font-size: inherit; }
+.dd-drift { position: absolute; inset: 0; transition: transform 3s ease; }
+.dd-pages { display: flex; height: 100%; transition: transform .28s cubic-bezier(.2, .7, .2, 1); }
+.dd-page { flex: 0 0 100%; min-width: 0; height: 100%; padding: max(1em, env(safe-area-inset-top)) max(1.4em, env(safe-area-inset-right)) max(1.1em, env(safe-area-inset-bottom)) max(1.4em, env(safe-area-inset-left)); }
+.dd-quiet { color: var(--dim); }
+.dd-quiet.center { position: absolute; inset: 0; display: grid; place-items: center; font-size: 1.2em; }
+
+.dd-clock { display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.dd-clock .time { font-size: 6.2em; font-weight: 300; line-height: .95; letter-spacing: -.03em; white-space: nowrap; }
+.dd-clock .time small { font-size: .3em; font-weight: 400; letter-spacing: 0; margin-left: .25em; color: var(--muted); }
+.dd-clock .date { margin-top: .35em; font-size: 1.15em; color: var(--muted); }
+.dd-clock.small .time { font-size: 2.6em; color: var(--muted); }
+
+/* ---- home: clock and agenda side by side, weather and news along the bottom ---- */
+.dd-home {
+  height: 100%; display: grid; gap: 1em 1.6em;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: "head agenda" "weather agenda" "news news";
+}
+.dd-home > section { min-width: 0; min-height: 0; }
+.dd-home .head { grid-area: head; }
+.dd-home .agenda { grid-area: agenda; display: flex; flex-direction: column; }
+.dd-home .weather { grid-area: weather; display: flex; flex-direction: column; justify-content: flex-end; gap: .7em; overflow: hidden; }
+.dd-home .news { grid-area: news; }
+
+.dd h2 { font-size: .82em; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--dim); margin-bottom: .35em; }
+.dd h2.next { margin-top: .7em; width: 100%; }
+.dd-rows { flex: 1; min-height: 0; display: flex; flex-flow: column wrap; align-content: flex-start; overflow: hidden; column-gap: 4em; }
+.dd-rows > * { width: 100%; }
+.dd-event { display: flex; align-items: baseline; gap: .8em; padding: .34em .6em; margin: 0 -.6em; border-radius: .5em; border: .09em solid transparent; }
+.dd-event .when { flex: 0 0 4.6em; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dd-event .when small { font-size: .72em; margin-left: .2em; color: var(--dim); }
+.dd-event .what { flex: 1; min-width: 0; font-size: 1.08em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-event .what small { display: block; font-size: .78em; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-event .what small.soon { color: var(--ambertext); }
+.dd-event .what small.now { color: var(--redtext); }
+.dd-event .tag { flex: none; font-size: .82em; color: var(--dim); white-space: nowrap; }
+.dd-event.soon { border-color: var(--amber); }
+.dd-event.soon .tag { color: var(--ambertext); }
+.dd-event.now .when, .dd-event.now .tag { color: var(--redtext); }
+.dd-event.now .tag::after { content: ""; display: inline-block; width: .55em; height: .55em; border-radius: 50%; background: var(--red); margin-left: .5em; }
+.dd-free { color: var(--green); font-size: .9em; padding: .3em 0; }
+
+/* one row of chips; any that do not fit are clipped whole, not squeezed */
+.dd-chips { display: flex; flex-wrap: wrap; gap: .5em; margin-top: .8em; max-height: 2.75em; overflow: hidden; }
+.dd-chips .chip { display: flex; align-items: center; gap: .55em; background: #23201b; border-radius: .55em; padding: .35em .7em .35em .45em; font-size: .85em; }
+.dd-chips .chip > i { width: .32em; align-self: stretch; border-radius: .2em; background: var(--faint); }
+.dd-chips .chip b { display: block; font-weight: 500; white-space: nowrap; }
+.dd-chips .chip small { display: block; font-size: .85em; color: var(--muted); white-space: nowrap; }
+.dd-chips .chip.live { background: var(--live); }
+.dd-chips .chip.live small { color: var(--redtext); }
+.dd-chips .chip.snow { background: var(--snow); padding-left: .7em; }
+
+.dd-home .weather .now { display: flex; align-items: center; gap: .6em; }
+.dd-home .weather .icon { font-size: 2.6em; line-height: 1; }
+.dd-home .weather .temp { font-size: 3em; font-weight: 300; line-height: 1; }
+.dd-home .weather .cond { display: flex; flex-direction: column; font-size: .9em; color: var(--muted); }
+.dd-home .weather .cond b { font-weight: 500; color: var(--text); font-size: 1.1em; }
+.dd-home .weather .hours { display: flex; gap: 1.5em; }
+.dd-home .weather .hours span { display: flex; flex-direction: column; align-items: center; gap: .1em; }
+.dd-home .weather .hours small { font-size: .78em; color: var(--dim); white-space: nowrap; }
+.dd-home .weather .hours i { font-style: normal; font-size: 1.25em; line-height: 1.1; }
+.dd-home .weather .hours b { font-weight: 500; }
+.dd-home .weather .sun { display: flex; flex-wrap: wrap; gap: .2em 1.2em; font-size: .8em; color: var(--dim); }
+
+.dd-home .news { display: flex; align-items: stretch; gap: .7em; background: var(--news); border-radius: .8em; padding: .6em; }
+.dd-home .news .story { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; animation: dd-fade .5s ease; }
+.dd-home .news .story small { font-size: .78em; color: var(--blue); }
+.dd-home .news .story p { font-size: 1.25em; line-height: 1.25; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; min-height: 2.5em; }
+.dd .arrow { flex: none; width: 2.2em; border: 0; border-radius: .55em; background: var(--newsbtn); color: var(--text); font: inherit; font-size: 1.5em; line-height: 1; cursor: pointer; }
+.dd .arrow:active { background: #35506e; }
+.dd .arrow:disabled { opacity: .35; }
+@keyframes dd-fade { from { opacity: 0; } }
+
+/* ---- the other screens: a title row, then the content ---- */
+.dd-screen { height: 100%; display: flex; flex-direction: column; }
+.dd-screen > header { display: flex; align-items: baseline; gap: 1em; margin-bottom: .7em; }
+.dd-screen h1 { font-size: 1.9em; font-weight: 400; }
+.dd-screen .note { color: var(--dim); }
+.dd-screen > header .dd-clock { margin-left: auto; }
+.dd-screen .body { flex: 1; min-height: 0; position: relative; overflow-y: auto; scrollbar-width: none; }
+.dd-screen .body::-webkit-scrollbar { display: none; }
+
+/* tasks flow into as many columns as the width has room for */
+.dd-tasks { columns: 24em; column-gap: 2.6em; }
+.dd-tasks h2 { color: var(--blue); letter-spacing: .03em; text-transform: none; font-size: 1em; font-weight: 500; margin: .5em 0 .2em; break-after: avoid; }
+.dd-tasks .task { display: flex; align-items: baseline; gap: .7em; padding: .42em 0; font-size: 1.2em; break-inside: avoid; }
+.dd-tasks .task.sub { padding-left: 1.6em; }
+.dd-tasks .task i { flex: none; width: .95em; height: .95em; border: .1em solid var(--faint); border-radius: 50%; transform: translateY(.12em); }
+.dd-tasks .task span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dd-tasks .task small { flex: none; font-size: .8em; color: var(--dim); white-space: nowrap; }
+.dd-tasks .task small.late { color: var(--redtext); }
+.dd-tasks .task small.today { color: var(--ambertext); }
+
+.dd-markets { height: 100%; display: grid; gap: .9em; grid-template-columns: repeat(auto-fit, minmax(13em, 1fr)); grid-auto-rows: minmax(8.5em, 1fr); }
+.dd-markets .card { background: var(--panel); border-radius: .8em; padding: .8em 1em; display: flex; flex-direction: column; min-height: 0; }
+.dd-markets .card small { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dd-markets .card b { font-size: 2.1em; font-weight: 400; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.dd-markets .card span { font-size: 1.1em; font-variant-numeric: tabular-nums; }
+.dd-markets .card svg { flex: 1; min-height: 1.5em; width: 100%; margin-top: .4em; }
+.dd-markets .up { color: var(--green); } .dd-markets .down { color: var(--redtext); } .dd-markets .flat { color: var(--muted); }
+
+.dd-photo { position: absolute; inset: 0; background: #000; }
+.dd-page:has(.dd-photo) { position: relative; padding: 0; }
+.dd-photo img { width: 100%; height: 100%; object-fit: cover; animation: dd-fade 1.2s ease; }
+.dd-photo .dd-clock { position: absolute; right: 1.2em; top: .8em; text-shadow: 0 0 .5em #000a; }
+.dd-photo .dd-clock.small .time { color: #fffc; }
+.dd-photo .caption { position: absolute; left: 1.2em; bottom: 1em; font-size: .9em; color: #fffc; text-shadow: 0 0 .5em #000; }
+
+.dd-dots { position: absolute; left: 0; right: 0; bottom: .35em; display: flex; justify-content: center; gap: .45em; pointer-events: none; }
+.dd-dots i { width: .38em; height: .38em; border-radius: 50%; background: var(--faint); opacity: .55; }
+.dd-dots i.on { background: var(--muted); opacity: .9; }
+.dd-lost { position: absolute; top: .5em; left: 50%; transform: translateX(-50%); background: #501313; color: var(--redtext); font-size: .8em; padding: .25em .9em; border-radius: 1em; }
+.dd-night { position: absolute; inset: 0; background: #000; display: grid; place-items: center; }
+.dd-night > div { text-align: center; transition: transform 3s ease; }
+.dd-night .dd-clock { align-items: center; }
+.dd-night .dd-clock .time { font-size: 8em; color: #6f6c66; }
+.dd-night .dd-clock .time small, .dd-night .dd-clock .date { color: #4a4844; }
+.dd-night > div > small { display: block; margin-top: 1.5em; font-size: .8em; color: #3a3936; }
+
+/* ---- a wide, short screen (a phone on its side): three columns over the news strip ---- */
+@media (orientation: landscape) and (max-aspect-ratio: 1000/1) and (min-aspect-ratio: 17/9) {
+  .dd { font-size: clamp(10px, min(1.62vw, 3.6vh), 34px); }
+  .dd-home {
+    gap: .8em 1.8em;
+    grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr) minmax(0, .8fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-areas: "head agenda weather" "news news news";
+  }
+  .dd-home .weather { justify-content: flex-start; }
+  .dd-home .weather .hours { gap: 1em; justify-content: space-between; }
+  .dd-home .weather .hours span:nth-child(n+5) { display: none; }
+  .dd-clock .time { font-size: 5.4em; }
+  .dd-home .news .story p { -webkit-line-clamp: 1; min-height: 1.25em; }
+  .dd-home .news .story { flex-direction: row; justify-content: flex-start; align-items: baseline; gap: .9em; }
+  .dd-chips { max-height: 6em; }
+  .dd-home .news .story small { flex: none; }
+}
+
+/* ---- upright (a phone or tablet in portrait): one column ---- */
+@media (orientation: portrait) {
+  .dd { font-size: clamp(11px, min(3.5vw, 2vh), 34px); }
+  .dd-home {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    grid-template-areas: "head" "weather" "agenda" "news";
+  }
+  .dd-home .weather { justify-content: flex-start; }
+  .dd-home .weather .hours { justify-content: space-between; }
+  .dd-clock .time { font-size: 7em; }
+  .dd-chips { max-height: 6em; }
+  .dd-home .news .story p { -webkit-line-clamp: 3; min-height: 3.75em; }
+}

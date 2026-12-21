@@ -150,13 +150,26 @@ class Library:
                 random.shuffle(self._bag)
             return self._bag.pop() if self._bag else None
 
+    def _file(self, entry: dict) -> Path:
+        """Where an entry's picture is on disk. Pool photos are recorded relative to the
+        library's folder. Older records hold a full path from wherever the server ran then
+        (inside Docker, say); if that no longer exists the file is looked for by name, so
+        running the server from another place never throws the pool away."""
+        path = Path(entry["path"])
+        if not path.is_absolute():
+            return self.root / path
+        if path.exists():
+            return path
+        moved = self.masters / path.name
+        return moved if moved.exists() else path
+
     def render(
         self, pid: str, width: int, height: int, fit: str = "cover"
     ) -> Path | None:
         entry = self.get(pid)
         if not entry:
             return None
-        source = Path(entry["path"])
+        source = self._file(entry)
         if not source.exists():
             return None
         fit = "contain" if fit == "contain" else "cover"
@@ -276,7 +289,7 @@ class Library:
         keep = {
             pid: e
             for pid, e in pool.items()
-            if pid in catalog and Path(e["path"]).exists()
+            if pid in catalog and self._file(e).exists()
         }
         evicted: set[str] = set()
         if state.get("last_swap") != today:
@@ -341,7 +354,8 @@ class Library:
             image.save(tmp, "JPEG", quality=90)
             tmp.replace(master)
         return {
-            "path": str(master),
+            # relative to the library's folder, so the folder can be moved or mounted elsewhere
+            "path": str(master.relative_to(self.root)),
             "caption": _caption(rel.parent.name, when),
             "name": rel.name,
             "added": now,

@@ -124,7 +124,7 @@ def test_pool_keeps_a_fixed_sample_and_rotates_daily(tmp_path):
     assert not library.incoming.exists()  # originals are not kept
     entry = library.get(next(iter(first)))
     assert entry["caption"] == "Trip"
-    with Image.open(entry["path"]) as image:
+    with Image.open(library._file(entry)) as image:
         assert max(image.size) <= 1920
 
     # same day: nothing changes, and the folder is not listed again
@@ -586,3 +586,35 @@ def test_display_rotation_setting(setup):
         headers={"origin": "http://elsewhere.example"},
     )
     assert refused.status_code == 403
+
+
+def test_pool_survives_the_data_folder_moving(tmp_path):
+    """The pool must not be thrown away when the same data folder is opened from another
+    path, as happens between Docker (/data) and running the server directly."""
+    import json
+
+    drive = FakeDrive(tmp_path / "drive", 12)
+    first = tmp_path / "first"
+    library = Library(first / "photos")
+    assert library.sync_pool(drive, FOLDER, pool_size=8, today="2026-01-01") == 8
+    kept = {entry["id"] for entry in library.entries()}
+
+    second = tmp_path / "second"
+    first.rename(second)
+    moved = Library(second / "photos")
+    copies_before = len(drive.copied)
+    assert moved.sync_pool(drive, FOLDER, pool_size=8, today="2026-01-01") == 8
+    assert {entry["id"] for entry in moved.entries()} == kept
+    assert len(drive.copied) == copies_before  # nothing was downloaded again
+    assert moved.render(next(iter(kept)), 320, 200) is not None
+
+    # a record written before paths were relative: a full path that no longer exists
+    index = second / "photos" / "index.json"
+    data = json.loads(index.read_text())
+    for pid, entry in data.items():
+        entry["path"] = f"/data/photos/masters/{pid}.jpg"
+    index.write_text(json.dumps(data))
+    old = Library(second / "photos")
+    assert old.sync_pool(drive, FOLDER, pool_size=8, today="2026-01-01") == 8
+    assert {entry["id"] for entry in old.entries()} == kept
+    assert len(drive.copied) == copies_before
