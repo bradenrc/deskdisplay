@@ -224,6 +224,8 @@ int main(int argc, char** argv) {
     const bool house_test = getenv("DESK_HOUSE_TEST") != nullptr;
     const bool swipe_test = getenv("DESK_SWIPE_TEST") != nullptr || house_test;
     if (house_test) app::show_page(app::PAGE_HOUSE);
+    // DESK_PAGE=5 opens on that screen (5 is House) instead of the first.
+    if (const char* at = getenv("DESK_PAGE")) app::show_page(atoi(at));
     const uint32_t began = plat::millis();
     int phase = 0;
     while (true) {
@@ -231,13 +233,15 @@ int main(int argc, char** argv) {
         usleep((wait > 20 ? 20 : wait < 1 ? 1 : wait) * 1000);
         if (!swipe_test) continue;
         // left, left, right, then up and down (which must not change page)
-        static const int swipes[5][4] = {{800, 300, 250, 300}, {800, 300, 250, 300}, {250, 300, 800, 300},
-                                         {500, 450, 500, 150}, {500, 150, 500, 450}};
+        static const int swipes[7][4] = {{800, 300, 250, 300}, {800, 300, 250, 300}, {250, 300, 800, 300},
+                                         {500, 450, 500, 150}, {500, 150, 500, 450},
+                                         {250, 300, 800, 300}, {250, 300, 800, 300}};  // back past the first: wraps to the last
         static const int touches[5][4] = {{118, 203, 118, 203}, {620, 60, 620, 60}, {800, 146, 985, 146},
                                           {118, 277, 118, 277}, {434, 146, 434, 146}};
         const int (*moves)[4] = house_test ? touches : swipes;
+        const int count = house_test ? 5 : 7;
         uint32_t t = plat::millis() - began;
-        if (phase < 5 && t > 2500 + (uint32_t)phase * 1500) {
+        if (phase < count && t > 2500 + (uint32_t)phase * 1500) {
             const int* m = moves[phase];
             SDL_Event e = {};
             e.type = SDL_MOUSEBUTTONDOWN; e.button.windowID = 1; e.button.button = SDL_BUTTON_LEFT;
@@ -254,6 +258,6 @@ int main(int argc, char** argv) {
             fflush(stdout);
             phase++;
         }
-        if (phase == 5) return 0;
+        if (phase == count) return 0;
     }
 }
