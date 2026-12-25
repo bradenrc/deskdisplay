@@ -140,6 +140,7 @@ bool parse_model(const char* json, size_t len, Model& out) {
         }
     }
     m.clock_mode = doc["display"]["clock"] | "sun";
+    m.mode = doc["display"]["mode"] | "desk";
     m.rotate_seconds = doc["display"]["rotation"]["seconds"] | 0;
     for (JsonVariantConst name : doc["display"]["rotation"]["screens"].as<JsonArrayConst>()) {
         m.rotate_screens.push_back(name | "");

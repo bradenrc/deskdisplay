@@ -1,0 +1,24 @@
+{"connected": true, "sections": [
+ {"title": "Outside Lights", "tiles": [
+  {"id": "switch.front_porch", "name": "Front Porch", "kind": "toggle", "on": false, "state": "Off", "ok": true},
+  {"id": "switch.main_outside", "name": "Main Outside Lights", "kind": "toggle", "on": true, "state": "On", "ok": true}]},
+ {"title": "Lamps", "tiles": [
+  {"id": "light.family_back", "name": "Family Room Back Lamp", "kind": "toggle", "on": false, "state": "Off", "ok": true, "level": 0},
+  {"id": "switch.family_lamp", "name": "Family Room Lamp", "kind": "toggle", "on": false, "state": "Off", "ok": true},
+  {"id": "light.dining", "name": "Dining Room Lamp", "kind": "toggle", "on": true, "state": "60%", "ok": true, "level": 60},
+  {"id": "switch.loft_lamp", "name": "Loft Lamp", "kind": "toggle", "on": false, "state": "Not responding", "ok": false},
+  {"id": "light.kitchen", "name": "Kitchen Lights", "kind": "toggle", "on": true, "state": "100%", "ok": true, "level": 100}]},
+ {"title": "Heating", "tiles": [
+  {"id": "climate.downstairs", "name": "Downstairs Thermostat", "kind": "climate", "on": true, "state": "Heat · 71°", "ok": true, "target": 71, "step": 1, "min": 45, "max": 90},
+  {"id": "climate.upstairs", "name": "Upstairs Thermostat", "kind": "climate", "on": false, "state": "Heat · 70°", "ok": true, "target": 70, "step": 1, "min": 45, "max": 90}]},
+ {"title": "Pool", "tiles": [
+  {"id": "climate.spa", "name": "Pool Spa heat", "kind": "climate", "on": true, "state": "Heat · 101°", "ok": true, "target": 101, "step": 1, "min": 40, "max": 104},
+  {"id": "climate.pool", "name": "Pool Pool heat", "kind": "climate", "on": false, "state": "Off · 100°", "ok": true, "target": 65, "step": 1, "min": 40, "max": 104},
+  {"id": "light.pool", "name": "Pool Lights", "kind": "toggle", "on": false, "state": "Off", "ok": true, "level": 0}]},
+ {"title": "Sonos", "tiles": [
+  {"id": "media_player.loft", "name": "Loft", "kind": "media", "on": true, "state": "Take Five", "ok": true, "level": 22},
+  {"id": "media_player.family", "name": "Family Room", "kind": "media", "on": false, "state": "Idle", "ok": true, "level": 28},
+  {"id": "media_player.move", "name": "Move 2", "kind": "media", "on": false, "state": "Idle", "ok": true, "level": 28},
+  {"id": "media_player.office", "name": "Office", "kind": "media", "on": false, "state": "Idle", "ok": true, "level": 12},
+  {"id": "scene.movie", "name": "Movie night", "kind": "run", "on": false, "state": "", "ok": true}]}
+]}

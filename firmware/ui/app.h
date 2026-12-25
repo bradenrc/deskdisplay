@@ -8,8 +8,9 @@
 
 namespace app {
 void init();
-enum Page { PAGE_DASHBOARD, PAGE_TASKS, PAGE_MARKETS, PAGE_PHOTO, PAGE_AQUARIUM, PAGE_COUNT };
+enum Page { PAGE_DASHBOARD, PAGE_TASKS, PAGE_MARKETS, PAGE_PHOTO, PAGE_AQUARIUM, PAGE_HOUSE, PAGE_COUNT };
 void show_page(int index);  // a Page; swiping left and right moves between them
+void hold_swipe();           // the finger now down is working a control, not changing page
 int active_page();
 bool local_time(struct tm& out);            // false until the first reply from the server
 void clock_text(char* out, size_t n, const char** ampm = nullptr);  // "10:52"
@@ -41,6 +42,12 @@ constexpr int SECONDS_PER_PHOTO = 30;
 void build(lv_obj_t* tile);
 void tick(bool active);  // once a second
 }  // namespace photo
+
+// The house: Home Assistant devices chosen on the server's setup page, controlled by touch.
+namespace house {
+void build(lv_obj_t* tile);
+void tick(bool active);  // ten times a second
+}  // namespace house
 
 namespace aquarium {
 void build(lv_obj_t* tile);

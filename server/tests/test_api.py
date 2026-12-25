@@ -565,7 +565,11 @@ def test_tasks_two_accounts(setup, monkeypatch):
 
 def test_display_rotation_setting(setup):
     _, client, _ = setup
-    assert client.get("/api/display").json() == {"seconds": 0, "screens": ["dashboard"]}
+    assert client.get("/api/display").json() == {
+        "seconds": 0,
+        "screens": ["dashboard"],
+        "mode": "desk",
+    }
     saved = client.put(
         "/api/display",
         json={"seconds": 45, "screens": ["photo", "nonsense", "dashboard"]},
@@ -573,11 +577,16 @@ def test_display_rotation_setting(setup):
     assert saved == {
         "seconds": 45,
         "screens": ["dashboard", "photo"],
+        "mode": "desk",
     }  # in screen order
-    assert client.get("/api/dashboard").json()["display"]["rotation"] == saved
+    assert client.get("/api/dashboard").json()["display"]["rotation"] == {
+        "seconds": 45,
+        "screens": ["dashboard", "photo"],
+    }
     assert client.put("/api/display", json={"seconds": 3, "screens": []}).json() == {
         "seconds": 10,
         "screens": ["dashboard"],
+        "mode": "desk",
     }
     assert client.put("/api/display", json={"seconds": "x"}).json()["seconds"] == 0
     refused = client.put(
@@ -618,3 +627,170 @@ def test_pool_survives_the_data_folder_moving(tmp_path):
     assert old.sync_pool(drive, FOLDER, pool_size=8, today="2026-01-01") == 8
     assert {entry["id"] for entry in old.entries()} == kept
     assert len(drive.copied) == copies_before
+
+
+def test_house_screen(setup, monkeypatch):
+    """Home Assistant: connect with a token, choose devices, read tiles, tap one."""
+    from app import hass
+
+    app, client, tmp = setup
+    core = app.state.core
+    assert client.get("/api/house").json() == {"connected": False, "sections": []}
+
+    states = [
+        {
+            "entity_id": "switch.front_porch",
+            "state": "off",
+            "attributes": {"friendly_name": "Front Porch"},
+        },
+        {
+            "entity_id": "light.kitchen",
+            "state": "on",
+            "attributes": {
+                "friendly_name": "Kitchen Lights",
+                "brightness": 255,
+                "supported_color_modes": ["brightness"],
+            },
+        },
+        {
+            "entity_id": "climate.downstairs",
+            "state": "heat",
+            "attributes": {
+                "friendly_name": "Downstairs",
+                "current_temperature": 71,
+                "temperature": 71,
+                "hvac_action": "heating",
+                "min_temp": 45,
+                "max_temp": 90,
+            },
+        },
+        {
+            "entity_id": "media_player.loft",
+            "state": "playing",
+            "attributes": {
+                "friendly_name": "Loft",
+                "volume_level": 0.2,
+                "media_title": "Song",
+            },
+        },
+        {
+            "entity_id": "lock.front_door",
+            "state": "locked",
+            "attributes": {"friendly_name": "Front Door"},
+        },
+    ]
+    calls = []
+
+    class Reply:
+        def __init__(self, code=200, body=None):
+            self.status_code, self._body = code, body
+
+        def json(self):
+            return self._body
+
+        def raise_for_status(self):
+            pass
+
+    def get(url, headers=None, timeout=None):
+        if headers["Authorization"] != "Bearer good-token":
+            return Reply(401)
+        return Reply(
+            200, states if url.endswith("/api/states") else {"message": "API running."}
+        )
+
+    def post(url, headers=None, json=None, timeout=None):
+        calls.append((url.split("/api/services/")[1], json))
+        return Reply(200, [])
+
+    monkeypatch.setattr(hass.requests, "get", get)
+    monkeypatch.setattr(hass.requests, "post", post)
+    monkeypatch.setattr(
+        hass.threading,
+        "Thread",
+        lambda target, args, kwargs, daemon: type(
+            "T", (), {"start": lambda self: target(*args, **kwargs)}
+        )(),
+    )
+
+    bad = client.post(
+        "/house/connect", data={"url": "http://ha.test:8123", "token": "wrong"}
+    )
+    assert "err=" in bad.headers["location"] and not core.house.connected()
+    client.post(
+        "/house/connect", data={"url": "http://ha.test:8123/", "token": "good-token"}
+    )
+    assert core.house.connected() and core.house.url() == "http://ha.test:8123"
+    assert (tmp / "data" / "home_assistant.json").stat().st_mode & 0o077 == 0
+
+    page = client.get("/setup").text
+    assert "good-token" not in page and "Front Porch" not in page  # no sections yet
+    client.post("/house/sections", data={"titles": "Lights, Heating, Sonos"})
+    page = client.get("/setup").text
+    assert "Front Porch" in page and "lock.front_door" not in page
+    client.post(
+        "/house/sections",
+        data={
+            "titles": "Lights, Heating, Sonos",
+            "at:switch.front_porch": "0",
+            "at:light.kitchen": "0",
+            "at:climate.downstairs": "1",
+            "at:media_player.loft": "2",
+            "at:lock.front_door": "0",  # not a kind that can be added
+        },
+    )
+    house = client.get("/api/house").json()
+    assert [s["title"] for s in house["sections"]] == ["Lights", "Heating", "Sonos"]
+    porch, kitchen = house["sections"][0]["tiles"]
+    assert porch == {
+        "id": "switch.front_porch",
+        "name": "Front Porch",
+        "kind": "toggle",
+        "on": False,
+        "state": "Off",
+        "ok": True,
+    }
+    assert kitchen["on"] and kitchen["level"] == 100 and kitchen["state"] == "100%"
+    heat = house["sections"][1]["tiles"][0]
+    assert (
+        heat["kind"] == "climate"
+        and heat["state"] == "Heat · 71°"
+        and heat["target"] == 71
+        and heat["on"]
+    )
+    loft = house["sections"][2]["tiles"][0]
+    assert loft["kind"] == "media" and loft["level"] == 20 and loft["state"] == "Song"
+
+    def act(**body):
+        return client.post("/api/house/act", json=body).status_code
+
+    assert act(id="switch.front_porch", action="toggle") == 200
+    assert act(id="light.kitchen", action="level", value=40) == 200
+    assert act(id="climate.downstairs", action="target", value=72) == 200
+    assert act(id="media_player.loft", action="toggle") == 200
+    assert (
+        act(id="lock.front_door", action="toggle") == 400
+    )  # never placed on the display
+    assert act(id="switch.other", action="toggle") == 400
+    assert act(id="switch.front_porch", action="target", value=3) == 400
+    assert calls == [
+        ("switch/toggle", {"entity_id": "switch.front_porch"}),
+        ("light/turn_on", {"entity_id": "light.kitchen", "brightness_pct": 40}),
+        (
+            "climate/set_temperature",
+            {"entity_id": "climate.downstairs", "temperature": 72.0},
+        ),
+        ("media_player/media_play_pause", {"entity_id": "media_player.loft"}),
+    ]
+
+    assert client.get("/api/display").json()["mode"] == "desk"
+    saved = client.put(
+        "/api/display", json={"seconds": 0, "screens": ["house"], "mode": "both"}
+    ).json()
+    assert saved["mode"] == "both" and saved["screens"] == ["house"]
+    assert client.get("/api/dashboard").json()["display"]["mode"] == "both"
+
+    client.post("/house/disconnect")
+    assert (
+        not core.house.connected()
+        and not (tmp / "data" / "home_assistant.json").exists()
+    )

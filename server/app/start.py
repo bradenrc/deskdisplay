@@ -509,7 +509,9 @@ class Icons:
 
 
 # The desk display's screens, in the order they sit side by side.
-SCREENS = ("dashboard", "tasks", "markets", "photo", "aquarium")
+SCREENS = ("dashboard", "tasks", "markets", "photo", "aquarium", "house")
+# desk: the desk screens; house: only the House screen; both: all of them, side by side
+MODES = ("desk", "house", "both")
 ROTATE_MIN, ROTATE_MAX = 10, 3600
 
 
@@ -526,6 +528,10 @@ def clean_rotation(raw) -> dict:
     wanted = raw.get("screens") if isinstance(raw.get("screens"), list) else []
     screens = [name for name in SCREENS if name in wanted]
     return {"seconds": seconds, "screens": screens or ["dashboard"]}
+
+
+def clean_mode(raw) -> str:
+    return raw if raw in MODES else "desk"
 
 
 def register(app, core, web_dir: Path) -> None:
@@ -557,14 +563,19 @@ def register(app, core, web_dir: Path) -> None:
 
     @app.get("/api/display")
     def get_display() -> dict:
-        return clean_rotation(core.settings.get("rotation"))
+        return {
+            **clean_rotation(core.settings.get("rotation")),
+            "mode": clean_mode(core.settings.get("mode")),
+        }
 
     @app.put("/api/display")
     def put_display(request: Request, body: dict = Body(...)) -> dict:
         _same_site(request)
         rotation = clean_rotation(body)
         core.settings.set("rotation", rotation)
-        return rotation
+        if "mode" in body:
+            core.settings.set("mode", clean_mode(body["mode"]))
+        return get_display()
 
     @app.put("/api/start")
     def put_start(request: Request, layout: dict = Body(...)) -> dict:

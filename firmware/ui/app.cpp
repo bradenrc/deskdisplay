@@ -62,10 +62,20 @@ void night_build() {
 
 // Moves through the screens chosen on the start page, each staying up for the set time.
 // A touch holds the screen where it is for a while, so it never changes under a finger.
-const char* const PAGE_NAMES[app::PAGE_COUNT] = {"dashboard", "tasks", "markets", "photo", "aquarium"};
+const char* const PAGE_NAMES[app::PAGE_COUNT] = {"dashboard", "tasks", "markets", "photo", "aquarium", "house"};
 constexpr uint32_t TOUCH_HOLD_MS = 60 * 1000;
 uint32_t page_since = 0;
 int page_seen = 0;
+
+// Which screens there are depends on the mode set on the start page: the desk screens, only
+// the House screen, or all of them.
+bool offered(int page) {
+    if (model.mode == "house") return page == app::PAGE_HOUSE;
+    if (model.mode == "both") return true;
+    return page != app::PAGE_HOUSE;
+}
+
+bool swipe_held = false;
 
 void rotate() {
     int current = app::active_page();
@@ -81,7 +91,7 @@ void rotate() {
     int order[app::PAGE_COUNT], count = 0, at = -1;
     for (const std::string& name : model.rotate_screens) {
         for (int i = 0; i < app::PAGE_COUNT && count < app::PAGE_COUNT; i++) {
-            if (name == PAGE_NAMES[i]) {
+            if (name == PAGE_NAMES[i] && offered(i)) {
                 if (i == current) at = count;
                 order[count++] = i;
             }
@@ -112,7 +122,16 @@ void watch_swipe(lv_timer_t*) {
         if (!down) from = last;
     } else if (down) {
         int dx = last.x - from.x, dy = last.y - from.y;
-        if (LV_ABS(dx) > 90 && LV_ABS(dx) > 2 * LV_ABS(dy)) app::show_page(app::active_page() + (dx < 0 ? 1 : -1));
+        // Past the last screen comes the first again; screens the mode leaves out are skipped.
+        if (!swipe_held && LV_ABS(dx) > 90 && LV_ABS(dx) > 2 * LV_ABS(dy)) {
+            int page = app::active_page();
+            for (int tries = 0; tries < app::PAGE_COUNT; tries++) {
+                page = (page + (dx < 0 ? 1 : app::PAGE_COUNT - 1)) % app::PAGE_COUNT;
+                if (offered(page)) break;
+            }
+            if (offered(page)) app::show_page(page);
+        }
+        swipe_held = false;
     }
     down = pressed;
 }
@@ -131,6 +150,9 @@ void poll(lv_timer_t*) {
         markets::update(model);
         aquarium::update(model);
         night_refresh();
+        if (!offered(app::active_page())) {  // the mode changed: go to a screen it has
+            app::show_page(model.mode == "house" ? app::PAGE_HOUSE : app::PAGE_DASHBOARD);
+        }
     } else if (!synced) {
         dashboard::set_status("Can't reach the server");
     }
@@ -149,6 +171,7 @@ void every_second(lv_timer_t*) {
 void every_tenth(lv_timer_t*) {
     bool night_showing = !lv_obj_has_flag(night_box, LV_OBJ_FLAG_HIDDEN);
     aquarium::tick(app::active_page() == app::PAGE_AQUARIUM && !night_showing);
+    house::tick(app::active_page() == app::PAGE_HOUSE && !night_showing);
     // Outside the aquarium the backlight is full by day and low behind the night clock.
     static int applied = -1;
     if (aquarium::running_now()) {
@@ -190,6 +213,7 @@ void init() {
     markets::build(tiles[PAGE_MARKETS]);
     photo::build(tiles[PAGE_PHOTO]);
     aquarium::build(tiles[PAGE_AQUARIUM]);
+    house::build(tiles[PAGE_HOUSE]);
     night_build();
 
     lv_timer_ready(lv_timer_create(poll, POLL_MS, nullptr));
@@ -204,6 +228,8 @@ void show_page(int index) {
     page_seen = index;
     page_since = plat::millis();
 }
+
+void hold_swipe() { swipe_held = true; }
 
 int active_page() {
     lv_obj_t* active = lv_tileview_get_tile_active(tileview);

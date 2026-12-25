@@ -10,6 +10,9 @@ namespace plat {
 // GET <server><path>. True on HTTP 200. `caption` receives the X-Photo-Caption header.
 bool http_get(const std::string& path, std::vector<uint8_t>& body, std::string* caption = nullptr);
 
+// POST <server><path> with a JSON body. True on HTTP 200.
+bool http_post(const std::string& path, const std::string& json);
+
 // Milliseconds since start; also drives LVGL's clock.
 uint32_t millis();
 

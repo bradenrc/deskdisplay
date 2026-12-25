@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Body, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse
 
 from . import (
@@ -18,6 +18,7 @@ from . import (
     astro,
     config,
     gtasks,
+    hass,
     ical,
     news,
     night,
@@ -47,6 +48,7 @@ class Core:
         self.board = start.Board(data_dir / "start.json")
         self.library = Library(data_dir / "photos")
         self.tasks = gtasks.Account(data_dir / "google_tasks.json")
+        self.house = hass.Link(data_dir / "home_assistant.json")
         loc = cfg["location"]
         self.travel = (
             Travel(
@@ -254,6 +256,7 @@ class Core:
             "display": {
                 "clock": str(self.cfg["display"]["clock_color"]).lower(),
                 "rotation": start.clean_rotation(self.settings.get("rotation")),
+                "mode": start.clean_mode(self.settings.get("mode")),
             },
             "snow": (
                 []
@@ -291,6 +294,7 @@ class Core:
             "drive_folder": bool(self.drive_folder_id()),
             "tasks_connected": self.tasks.connected(),
             "tasks_accounts": len(self.tasks.accounts()),
+            "house_connected": self.house.connected(),
             "photos": self.library.count(),
             "photos_in_drive_folder": self.library.catalog_size,
             "sources": sources,
@@ -330,6 +334,28 @@ def create_app(
     @app.get("/api/dashboard")
     def dashboard(view: str = "") -> dict:
         return core.dashboard(everything=view == "web")
+
+    @app.get("/api/house")
+    def house() -> dict:
+        """The Home Assistant devices chosen on the setup page, for the House screen."""
+        shown = hass.view(core.house)
+        return {
+            "connected": shown is not None,
+            "sections": (shown or {}).get("sections", []),
+        }
+
+    @app.post("/api/house/act")
+    def house_act(request: Request, body: dict = Body(...)) -> dict:
+        from .web import _same_site
+
+        _same_site(request)
+        try:
+            core.house.act(
+                str(body.get("id", "")), str(body.get("action", "")), body.get("value")
+            )
+        except hass.HouseError as exc:
+            raise HTTPException(400, str(exc)) from None
+        return {"ok": True}
 
     @app.get("/api/photos")
     def photos() -> dict:

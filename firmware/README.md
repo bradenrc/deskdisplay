@@ -42,6 +42,7 @@ by sliding: redrawing a whole screen many times a second is too slow on the boar
 | `make shots` | Render every page to `build/shots/*.png` (canned data) |
 | `make shots LIVE=1` | The same, with live data |
 | `DESK_SWIPE_TEST=1 build/deskdisplay-sim --fixtures fixtures` | Swipes by itself and prints the page after each, to check page changes |
+| `DESK_HOUSE_TEST=1 build/deskdisplay-sim --fixtures fixtures` | Touches the House screen by itself (a section, a switch, a dimmer, a thermostat) and prints what each sent |
 
 ## Layout
 
@@ -76,6 +77,11 @@ millisecond clock, and a large-buffer allocator. The simulator's versions are in
   takes over the panel while its page is showing. It follows the real sun for day and night
   and the real weather for its sky. Tap near the top to feed; tap the left or right edge for
   its buttons.
+- **House** (`ui/house.cpp`) shows Home Assistant devices as touch tiles, with the sections
+  down the left. It reads `/api/house` every two seconds while it is the visible page and
+  posts each tap to `/api/house/act`; the change shows at once and the server's word is taken
+  again three seconds later. Nothing is redrawn under a finger. Which screens exist (desk,
+  house or both) is the mode set on the start page; swiping past the last screen wraps round.
 - **Weather icons** (`ui/icons.cpp`) are small shaded pictures stored in
   `ui/weather_icons.c`. `tools/make_weather_icons.py` draws and regenerates them.
 - **The moon** (`ui/moon.cpp`) is one small texture of the moon's face, lit differently for

@@ -189,6 +189,19 @@ bool http_get(const std::string& path, std::vector<uint8_t>& body, std::string* 
     return ok;
 }
 
+bool http_post(const std::string& path, const std::string& json) {
+    if (WiFi.status() != WL_CONNECTED) return false;
+    HTTPClient http;
+    http.setConnectTimeout(3000);
+    http.setTimeout(4000);
+    String base = server_base();
+    if (!base.length() || !http.begin(base + path.c_str())) return false;
+    http.addHeader("Content-Type", "application/json");
+    bool ok = http.POST((uint8_t*)json.data(), json.size()) == HTTP_CODE_OK;
+    http.end();
+    return ok;
+}
+
 uint32_t millis() { return ::millis(); }
 
 void* big_alloc(size_t bytes) { return heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT); }

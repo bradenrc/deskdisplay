@@ -234,7 +234,7 @@ doc = {
     ),
     "stocks": stocks.view(watch, now.timestamp()),
     "tasks": gtasks.view(task_lists, now.date(), 40, full=False),
-    "display": {"clock": "sun"},
+    "display": {"clock": "sun", "mode": "both"},
     "night": night.active(now, {"enabled": True, "start": "22:30", "end": "06:30"}),
     "photos": {"count": 1},
 }

@@ -1,4 +1,5 @@
-"""Setup page: add a calendar link, connect Google Drive and Google Tasks, pick a photo folder."""
+"""Setup page: add a calendar link, connect Google Drive, Google Tasks and Home Assistant,
+pick a photo folder."""
 
 from __future__ import annotations
 
@@ -8,7 +9,7 @@ from urllib.parse import quote, urlparse
 from fastapi import FastAPI, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
-from . import gtasks, ical
+from . import gtasks, hass, ical
 from .photos import parse_folder_id
 from .rclone import AUTH_PORT, RcloneError
 
@@ -146,6 +147,103 @@ def _tasks_section(core) -> str:
     return "".join(parts)
 
 
+HOUSE_KINDS = (
+    ("Lights and switches", hass.TOGGLES),
+    ("Heating and cooling", ("climate", "water_heater")),
+    ("Speakers and players", ("media_player",)),
+    ("Scenes, scripts and buttons", hass.RUNS),
+)
+
+
+def _house_section(core) -> str:
+    link = core.house
+    parts = [
+        f"<section id=house><h2>5. Home Assistant {_pill(link.connected(), 'Connected', 'Not connected')}</h2>"
+    ]
+    if not link.connected():
+        parts.append(
+            "<p>Lets the display show a <b>House</b> screen with lights, thermostats and speakers "
+            "you choose, and control them by touch.</p><ol>"
+            "<li>In Home Assistant, select your name at the bottom left, then <b>Security</b>.</li>"
+            "<li>Under <b>Long-lived access tokens</b>, choose <b>Create token</b> (any name) and "
+            "copy it.</li><li>Paste it here with the address you open Home Assistant at.</li></ol>"
+            "<form method=post action='/house/connect'>"
+            "<input type=text name=url id=house_url required placeholder='http://homeassistant.local:8123'>"
+            "<p></p><input type=password name=token required autocomplete=off placeholder='Access token' "
+            "style='width:100%;padding:9px 10px;border:1px solid var(--line);border-radius:8px;"
+            "background:var(--bg);color:var(--text)'>"
+            "<button class=primary>Connect</button></form>"
+            "<script>house_url.value='http://'+location.hostname+':8123'</script>"
+            "<p class=muted>The token is kept on this server only and is never sent to the display. "
+            "Locks, garage doors and alarms cannot be added: this server has no sign-in, so it "
+            "is not given a way to open the house.</p></section>"
+        )
+        return "".join(parts)
+
+    parts.append(f"<p>Connected to <code>{escape(link.url())}</code>.</p>")
+    try:
+        devices = link.available()
+    except hass.HouseError as exc:
+        devices = []
+        parts.append(f"<div class='note bad'>{escape(str(exc))}</div>")
+    sections = link.sections()
+    where = {e: n for n, s in enumerate(sections) for e in s["entities"]}
+    titles = ", ".join(s["title"] for s in sections)
+    parts.append(
+        "<form method=post action='/house/sections'>"
+        "<p><b>Sections</b>, in the order they appear on the display, separated by commas "
+        f"(up to {hass.MAX_SECTIONS}):</p><input type=text name=titles value='{escape(titles, quote=True)}' "
+        "placeholder='Outside Lights, Lamps, Heating, Pool, Sonos'>"
+    )
+    if not sections:
+        parts.append(
+            "<p class=muted>Save the section names first; then choose a section for each device.</p>"
+        )
+    elif devices:
+        parts.append(
+            f"<p>Choose a section for each device you want on the display (up to {hass.MAX_TILES} "
+            "in a section). A section with no devices is not shown.</p>"
+        )
+        options = [(-1, "Not shown")] + [
+            (n, s["title"]) for n, s in enumerate(sections)
+        ]
+        for heading, domains in HOUSE_KINDS:
+            rows = [d for d in devices if d["id"].split(".")[0] in domains]
+            if not rows:
+                continue
+            used = sum(1 for d in rows if d["id"] in where)
+            parts.append(
+                f"<details {'open' if used or len(rows) < 12 else ''}><summary>{heading} "
+                f"({used} of {len(rows)} shown)</summary><table>"
+            )
+            for device in rows:
+                at = where.get(device["id"], -1)
+                picks = "".join(
+                    f"<option value={n}{' selected' if n == at else ''}>{escape(title)}</option>"
+                    for n, title in options
+                )
+                parts.append(
+                    f"<tr><td>{escape(device['name'])}<br><span class=muted>{escape(device['id'])}"
+                    f"</span></td><td style='width:40%'><select name='at:{escape(device['id'], quote=True)}'>"
+                    f"{picks}</select></td></tr>"
+                )
+            parts.append("</table></details>")
+    # devices that are chosen but could not be listed keep their place
+    listed = {d["id"] for d in devices}
+    for entity, at in where.items():
+        if entity not in listed:
+            parts.append(
+                f"<input type=hidden name='at:{escape(entity, quote=True)}' value={at}>"
+            )
+    parts.append(
+        "<button class=primary>Save</button></form>"
+        "<p class=muted>To see the House screen, choose <b>Desk display&hellip;</b> on the start "
+        "page and set the display to <b>House</b> or <b>Desk and house</b>.</p>"
+        "<form method=post action='/house/disconnect'><button>Disconnect</button></form></section>"
+    )
+    return "".join(parts)
+
+
 def _pill(ok: bool, yes: str, no: str) -> str:
     return f'<span class="pill {"ok" if ok else "warn"}">{escape(yes if ok else no)}</span>'
 
@@ -262,6 +360,7 @@ def render(core, msg: str = "", err: str = "") -> str:
     )
 
     parts.append(_tasks_section(core))
+    parts.append(_house_section(core))
 
     # Status
     parts.append("<section><h2>Status</h2><table>")
@@ -444,3 +543,43 @@ def register(app: FastAPI, core) -> None:
         core.tasks.forget()
         core.runner.trigger("tasks")
         return _back(msg="Google Tasks disconnected and the app credentials removed.")
+
+    @app.post("/house/connect", include_in_schema=False)
+    def house_connect(
+        request: Request, url: str = Form(...), token: str = Form(...)
+    ) -> RedirectResponse:
+        _same_site(request)
+        try:
+            core.house.connect(url, token)
+        except hass.HouseError as exc:
+            return _back(err=str(exc))
+        return _back(msg="Home Assistant connected. Now name the sections.")
+
+    @app.post("/house/sections", include_in_schema=False)
+    async def house_sections(request: Request) -> RedirectResponse:
+        _same_site(request)
+        form = await request.form()
+        titles = [
+            t.strip() for t in str(form.get("titles", "")).split(",") if t.strip()
+        ]
+        titles = titles[: hass.MAX_SECTIONS]
+        sections = [{"title": title, "entities": []} for title in titles]
+        for key, value in form.items():
+            if not key.startswith("at:"):
+                continue
+            try:
+                at = int(str(value))
+            except ValueError:
+                continue
+            if 0 <= at < len(sections):
+                sections[at]["entities"].append(key[3:])
+        core.house.set_sections(sections)
+        if not any(s["entities"] for s in sections):
+            return _back(msg="Sections saved. Now choose a section for each device.")
+        return _back(msg="House screen saved.")
+
+    @app.post("/house/disconnect", include_in_schema=False)
+    def house_disconnect(request: Request) -> RedirectResponse:
+        _same_site(request)
+        core.house.forget()
+        return _back(msg="Home Assistant disconnected.")

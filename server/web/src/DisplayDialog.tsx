@@ -9,6 +9,12 @@ const SCREENS = [
   { id: "markets", label: "Markets", note: "" },
   { id: "photo", label: "Photo", note: "" },
   { id: "aquarium", label: "Aquarium", note: "" },
+  { id: "house", label: "House", note: "Home Assistant controls" },
+];
+const MODES = [
+  { id: "desk", label: "Desk: clock, agenda, tasks, markets, photos" },
+  { id: "house", label: "House: only the Home Assistant controls" },
+  { id: "both", label: "Desk and house: swipe between them" },
 ];
 const TIMES = [
   { seconds: 0, label: "Don't change by itself" },
@@ -36,6 +42,7 @@ export default function DisplayDialog({ onClose }: { onClose: () => void }) {
     saveDisplay(rotation).then(onClose, e => setProblem("Couldn't save: " + e.message));
   };
   const off = !rotation || rotation.seconds === 0;
+  const mode = rotation?.mode ?? "desk";
   // A time that is not one of the choices (set some other way) is still shown.
   const times = rotation && !TIMES.some(t => t.seconds === rotation.seconds)
     ? [...TIMES, { seconds: rotation.seconds, label: `Every ${rotation.seconds} seconds` }] : TIMES;
@@ -48,15 +55,26 @@ export default function DisplayDialog({ onClose }: { onClose: () => void }) {
         {!rotation && !problem && <p className="empty">Loading…</p>}
         {rotation && (
           <>
+            <label>The display shows
+              <select value={mode} onChange={e => setRotation({ ...rotation, mode: e.target.value as Rotation["mode"] })}>
+                {MODES.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
+              </select>
+            </label>
+            {mode !== "desk" && (
+              <p className="note">
+                The House screen shows the devices chosen under Home Assistant on
+                the <a href="/setup#house">setup page</a>.
+              </p>
+            )}
             <label>Change screen
               <select autoFocus value={rotation.seconds}
                 onChange={e => setRotation({ ...rotation, seconds: Number(e.target.value) })}>
                 {times.map(t => <option key={t.seconds} value={t.seconds}>{t.label}</option>)}
               </select>
             </label>
-            <fieldset disabled={off}>
+            <fieldset disabled={off || mode === "house"}>
               <legend>Screens to move through</legend>
-              {SCREENS.map(s => (
+              {SCREENS.filter(s => s.id !== "house" || mode === "both").map(s => (
                 <label className="check" key={s.id}>
                   <input type="checkbox" checked={rotation.screens.includes(s.id)} onChange={() => toggle(s.id)} />
                   <span>{s.label}{s.note && <small>{s.note}</small>}</span>

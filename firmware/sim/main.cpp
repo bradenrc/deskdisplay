@@ -61,6 +61,7 @@ bool http_get(const std::string& path, std::vector<uint8_t>& body, std::string* 
     body.clear();
     if (!fixtures.empty()) {
         if (path.rfind("/api/dashboard", 0) == 0) return read_file(fixtures + "/dashboard.json", body);
+        if (path.rfind("/api/house", 0) == 0) return read_file(fixtures + "/house.json", body);
         if (path.rfind("/api/photo/", 0) == 0) {
             if (caption) *caption = "Lake trip - August 2024";
             return read_file(fixtures + "/photo.jpg", body);
@@ -78,6 +79,28 @@ bool http_get(const std::string& path, std::vector<uint8_t>& body, std::string* 
     long status = 0;
     bool ok = curl_easy_perform(curl) == CURLE_OK;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+    curl_easy_cleanup(curl);
+    return ok && status == 200;
+}
+
+bool http_post(const std::string& path, const std::string& json) {
+    printf("post %s %s\n", path.c_str(), json.c_str());
+    fflush(stdout);
+    if (!fixtures.empty()) return true;
+    CURL* curl = curl_easy_init();
+    if (!curl) return false;
+    std::vector<uint8_t> reply;
+    curl_slist* headers = curl_slist_append(nullptr, "Content-Type: application/json");
+    curl_easy_setopt(curl, CURLOPT_URL, (server + path).c_str());
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_POSTFIELDS, json.c_str());
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, on_body);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &reply);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 6L);
+    long status = 0;
+    bool ok = curl_easy_perform(curl) == CURLE_OK;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
+    curl_slist_free_all(headers);
     curl_easy_cleanup(curl);
     return ok && status == 200;
 }
@@ -148,7 +171,7 @@ int screenshots(const std::string& dir) {
     });
     app::init();
     mkdir(dir.c_str(), 0755);
-    const char* const names[] = {"dashboard", "tasks", "markets", "photo", "aquarium"};
+    const char* const names[] = {"dashboard", "tasks", "markets", "photo", "aquarium", "house"};
     for (int page = 0; page < app::PAGE_COUNT; page++) {
         app::show_page(page);
         // the photo needs time to load; the aquarium, time for its fish to spread out
@@ -196,7 +219,11 @@ int main(int argc, char** argv) {
            fixtures.empty() ? server.c_str() : fixtures.c_str());
     // DESK_SWIPE_TEST=1: drags the "finger" across the window and prints the page after each
     // swipe, then exits. Checks that swipes change page without anyone at the mouse.
-    const bool swipe_test = getenv("DESK_SWIPE_TEST") != nullptr;
+    // DESK_HOUSE_TEST=1: the same for the House screen. Taps a section, a switch, drags a
+    // dimmer (which must not change page), and raises a thermostat; each prints what it sent.
+    const bool house_test = getenv("DESK_HOUSE_TEST") != nullptr;
+    const bool swipe_test = getenv("DESK_SWIPE_TEST") != nullptr || house_test;
+    if (house_test) app::show_page(app::PAGE_HOUSE);
     const uint32_t began = plat::millis();
     int phase = 0;
     while (true) {
@@ -204,8 +231,11 @@ int main(int argc, char** argv) {
         usleep((wait > 20 ? 20 : wait < 1 ? 1 : wait) * 1000);
         if (!swipe_test) continue;
         // left, left, right, then up and down (which must not change page)
-        static const int moves[5][4] = {{800, 300, 250, 300}, {800, 300, 250, 300}, {250, 300, 800, 300},
-                                        {500, 450, 500, 150}, {500, 150, 500, 450}};
+        static const int swipes[5][4] = {{800, 300, 250, 300}, {800, 300, 250, 300}, {250, 300, 800, 300},
+                                         {500, 450, 500, 150}, {500, 150, 500, 450}};
+        static const int touches[5][4] = {{118, 203, 118, 203}, {620, 60, 620, 60}, {800, 146, 985, 146},
+                                          {118, 277, 118, 277}, {434, 146, 434, 146}};
+        const int (*moves)[4] = house_test ? touches : swipes;
         uint32_t t = plat::millis() - began;
         if (phase < 5 && t > 2500 + (uint32_t)phase * 1500) {
             const int* m = moves[phase];
@@ -220,7 +250,7 @@ int main(int argc, char** argv) {
             lv_timer_handler(); usleep(15000);
             e.type = SDL_MOUSEBUTTONUP; e.button.x = m[2]; e.button.y = m[3]; SDL_PushEvent(&e);
             for (int i = 0; i < 20; i++) { lv_timer_handler(); usleep(15000); }
-            printf("swipe %d: page %d\n", phase + 1, app::active_page());
+            printf("%s %d: page %d\n", house_test ? "touch" : "swipe", phase + 1, app::active_page());
             fflush(stdout);
             phase++;
         }

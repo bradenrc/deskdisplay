@@ -108,6 +108,31 @@ every seven days), then create a **Desktop app** client and paste its ID and sec
   `http://127.0.0.1:8080/google/callback?...`; paste that address into the box on the setup page.
 - `tasks.refresh_minutes` (default 5) and `tasks.display_max` (default 40) are in `config.yaml`.
 
+## 5. Home Assistant: a House screen
+
+The display can show a **House** screen: lights, switches, thermostats and speakers from Home
+Assistant as large touch tiles, a section at a time.
+
+1. In Home Assistant, select your name at the bottom left, then **Security**, and under
+   **Long-lived access tokens** choose **Create token**.
+2. On the setup page, under **5. Home Assistant**, enter the address you open Home Assistant at
+   (for example `http://192.168.1.5:8123`) and paste the token.
+3. Name the sections in the order you want them ("Outside Lights, Lamps, Heating, Pool,
+   Sonos"), save, then choose a section for each device you want shown.
+4. On the start page, under Customize, **Desk display…** sets what the display is: **Desk**,
+   **House** (only the House screen), or **Desk and house** (swipe between them).
+
+What a tile does: a switch or light turns on and off with a tap; a dimmable light also has a
+brightness bar; a thermostat has − and + for its target; a speaker has play/pause and a volume
+bar; a scene, script or button runs with a tap.
+
+- The display never talks to Home Assistant. It asks this server (`/api/house`, and
+  `/api/house/act` for a tap), and the token stays in `data/home_assistant.json` here.
+- Only devices placed in a section can be seen or controlled through this server.
+- Locks, garage doors, covers and alarms cannot be added. This server has no sign-in, so it
+  is not given a way to open the house.
+- The House screen is on the board only for now, not on the `/display` web page.
+
 ## Extras
 
 All of these are configured in `config/config.yaml`; the example file documents each one.
@@ -203,7 +228,7 @@ on the desk display" where the display has a matching tile:
 - **Agenda**, **Games** and **Snow** can be unticked to keep them on the start page only.
 
 **Changing screens by itself.** Under Customize, **Desk display…** sets which of the display's
-screens (Home, Tasks, Markets, Photo, Aquarium) it moves through and how long each stays up,
+screens (Home, Tasks, Markets, Photo, Aquarium, and House when it is on) it moves through and how long each stays up,
 from 15 seconds to 30 minutes, or not at all. A touch holds the display on the current screen
 for at least a minute. Unticked screens can still be reached by swiping, and with a single
 screen ticked the display returns to it. The choice is kept in `data/settings.json`.
