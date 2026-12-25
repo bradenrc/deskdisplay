@@ -569,6 +569,7 @@ def test_display_rotation_setting(setup):
         "seconds": 0,
         "screens": ["dashboard"],
         "mode": "desk",
+        "hidden": [],
     }
     saved = client.put(
         "/api/display",
@@ -578,6 +579,7 @@ def test_display_rotation_setting(setup):
         "seconds": 45,
         "screens": ["dashboard", "photo"],
         "mode": "desk",
+        "hidden": [],
     }  # in screen order
     assert client.get("/api/dashboard").json()["display"]["rotation"] == {
         "seconds": 45,
@@ -587,6 +589,7 @@ def test_display_rotation_setting(setup):
         "seconds": 10,
         "screens": ["dashboard"],
         "mode": "desk",
+        "hidden": [],
     }
     assert client.put("/api/display", json={"seconds": "x"}).json()["seconds"] == 0
     refused = client.put(
@@ -794,3 +797,73 @@ def test_house_screen(setup, monkeypatch):
         not core.house.connected()
         and not (tmp / "data" / "home_assistant.json").exists()
     )
+
+
+def test_board_shows_its_own_calendars_and_screens(setup, monkeypatch):
+    """The board can be given one of the linked calendars and fewer screens; the start page
+    and the web display still get everything."""
+    from datetime import datetime, timedelta
+
+    from app import ical
+
+    app, client, _ = setup
+    core = app.state.core
+    family, work = "https://example.com/family.ics", "https://example.com/work.ics"
+    client.post("/setup/calendar", data={"links": f"{family}\n{work}"})
+    noon = datetime.now(core.tz).replace(hour=12, minute=0, second=0, microsecond=0)
+
+    def ics(name, title, hour):
+        at = (noon + timedelta(hours=hour)).strftime("%Y%m%dT%H%M%S")
+        end = (noon + timedelta(hours=hour + 1)).strftime("%Y%m%dT%H%M%S")
+        return (
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//t//EN\r\n"
+            f"X-WR-CALNAME:{name}\r\nBEGIN:VEVENT\r\nUID:{title}@t\r\nSUMMARY:{title}\r\n"
+            f"DTSTART:{at}\r\nDTEND:{end}\r\nEND:VEVENT\r\n"
+            "BEGIN:VEVENT\r\nUID:both@t\r\nSUMMARY:Dinner\r\n"
+            f"DTSTART:{at[:9]}180000\r\nDTEND:{at[:9]}190000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        ).encode()
+
+    class Reply:
+        def __init__(self, content):
+            self.content = content
+
+        def raise_for_status(self):
+            pass
+
+    pages = {family: ics("Family", "Recital", 1), work: ics("Work", "Standup", 2)}
+    monkeypatch.setattr(
+        ical.requests, "get", lambda url, headers=None, timeout=None: Reply(pages[url])
+    )
+    core.runner.run_once("agenda", core.job_agenda)
+
+    def titles(view=""):
+        return [
+            e["title"]
+            for e in client.get(f"/api/dashboard{view}").json()["agenda"]["events"]
+        ]
+
+    assert titles() == ["Recital", "Standup", "Dinner"]
+    page = client.get("/setup").text
+    assert "Family" in page and "Work" in page and "family.ics" not in page
+    none = client.post("/setup/calendar/board", data={})
+    assert "err=" in none.headers["location"]
+    client.post("/setup/calendar/board", data={"cal": ical.link_id(family)})
+    assert titles() == ["Recital", "Dinner"]  # Dinner is on both calendars
+    assert titles("?view=web") == ["Recital", "Standup", "Dinner"]
+    client.post(
+        "/setup/calendar/board",
+        data={"cal": [ical.link_id(family), ical.link_id(work)]},
+    )
+    assert titles() == ["Recital", "Standup", "Dinner"]
+
+    saved = client.put(
+        "/api/display",
+        json={
+            "seconds": 0,
+            "screens": [],
+            "mode": "tap",
+            "hidden": ["tasks", "dashboard", "x"],
+        },
+    ).json()
+    assert saved["mode"] == "tap" and saved["hidden"] == ["tasks"]
+    assert client.get("/api/dashboard").json()["display"]["hidden"] == ["tasks"]

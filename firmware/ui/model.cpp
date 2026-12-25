@@ -141,6 +141,12 @@ bool parse_model(const char* json, size_t len, Model& out) {
     }
     m.clock_mode = doc["display"]["clock"] | "sun";
     m.mode = doc["display"]["mode"] | "desk";
+#ifdef DESK_SIM  // DESK_MODE=tap tries a mode without changing the server or the fixtures
+    if (const char* forced = getenv("DESK_MODE")) m.mode = forced;
+#endif
+    for (JsonVariantConst name : doc["display"]["hidden"].as<JsonArrayConst>()) {
+        m.hidden_screens.push_back(name | "");
+    }
     m.rotate_seconds = doc["display"]["rotation"]["seconds"] | 0;
     for (JsonVariantConst name : doc["display"]["rotation"]["screens"].as<JsonArrayConst>()) {
         m.rotate_screens.push_back(name | "");

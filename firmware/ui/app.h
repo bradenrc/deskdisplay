@@ -47,6 +47,7 @@ void tick(bool active);  // once a second
 namespace house {
 void build(lv_obj_t* tile);
 void tick(bool active);  // ten times a second
+bool blank(lv_obj_t* touched);  // true where a touch lands on no device or section
 }  // namespace house
 
 namespace aquarium {

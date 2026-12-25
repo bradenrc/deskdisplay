@@ -67,12 +67,30 @@ constexpr uint32_t TOUCH_HOLD_MS = 60 * 1000;
 uint32_t page_since = 0;
 int page_seen = 0;
 
-// Which screens there are depends on the mode set on the start page: the desk screens, only
-// the House screen, or all of them.
+// Which screens a swipe reaches depends on the mode set on the start page: the desk screens,
+// only the House screen, or all of them. Screens switched off for this board are left out.
 bool offered(int page) {
+    for (const std::string& name : model.hidden_screens) {
+        if (name == PAGE_NAMES[page]) return false;
+    }
     if (model.mode == "house") return page == app::PAGE_HOUSE;
     if (model.mode == "both") return true;
     return page != app::PAGE_HOUSE;
+}
+
+// In "tap" mode the House screen is not among the swiped screens: three quick taps anywhere
+// open it, and three quick taps on an empty part of it go back to where you were.
+bool tap_mode() { return model.mode == "tap"; }
+int return_page = app::PAGE_DASHBOARD;
+
+void triple_tap(lv_obj_t* touched) {
+    if (!tap_mode() || !lv_obj_has_flag(night_box, LV_OBJ_FLAG_HIDDEN)) return;
+    if (app::active_page() != app::PAGE_HOUSE) {
+        return_page = app::active_page();
+        app::show_page(app::PAGE_HOUSE);
+    } else if (house::blank(touched)) {
+        app::show_page(offered(return_page) ? return_page : app::PAGE_DASHBOARD);
+    }
 }
 
 bool swipe_held = false;
@@ -114,12 +132,16 @@ void rotate() {
 void watch_swipe(lv_timer_t*) {
     static bool down = false;
     static lv_point_t from, last;
+    static uint32_t down_at = 0;
     lv_indev_t* finger = lv_indev_get_next(nullptr);
     if (!finger) return;
     bool pressed = lv_indev_get_state(finger) == LV_INDEV_STATE_PRESSED;
     if (pressed) {
         lv_indev_get_point(finger, &last);
-        if (!down) from = last;
+        if (!down) {
+            from = last;
+            down_at = plat::millis();
+        }
     } else if (down) {
         int dx = last.x - from.x, dy = last.y - from.y;
         // Past the last screen comes the first again; screens the mode leaves out are skipped.
@@ -132,6 +154,20 @@ void watch_swipe(lv_timer_t*) {
             if (offered(page)) app::show_page(page);
         }
         swipe_held = false;
+        // Taps: short, still touches. Three in quick succession make a triple tap.
+        static int taps = 0;
+        static uint32_t last_tap = 0;
+        uint32_t now = plat::millis();
+        if (LV_ABS(dx) < 24 && LV_ABS(dy) < 24 && now - down_at < 400) {
+            taps = now - last_tap < 500 ? taps + 1 : 1;
+            last_tap = now;
+            if (taps == 3) {
+                taps = 0;
+                triple_tap(lv_indev_search_obj(lv_screen_active(), &last));
+            }
+        } else {
+            taps = 0;
+        }
     }
     down = pressed;
 }
@@ -150,7 +186,8 @@ void poll(lv_timer_t*) {
         markets::update(model);
         aquarium::update(model);
         night_refresh();
-        if (!offered(app::active_page())) {  // the mode changed: go to a screen it has
+        bool tapped_open = tap_mode() && app::active_page() == app::PAGE_HOUSE;
+        if (!offered(app::active_page()) && !tapped_open) {  // settings changed: go to a screen it has
             app::show_page(model.mode == "house" ? app::PAGE_HOUSE : app::PAGE_DASHBOARD);
         }
     } else if (!synced) {

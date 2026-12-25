@@ -228,9 +228,32 @@ int main(int argc, char** argv) {
     if (const char* at = getenv("DESK_PAGE")) app::show_page(atoi(at));
     const uint32_t began = plat::millis();
     int phase = 0;
+    // DESK_TAP_TEST=1 (with DESK_MODE=tap): three quick taps open the House screen, three on a
+    // device there do not leave it, three on an empty part go back. Prints the page after each.
+    const bool tap_test = getenv("DESK_TAP_TEST") != nullptr;
     while (true) {
         uint32_t wait = lv_timer_handler();
         usleep((wait > 20 ? 20 : wait < 1 ? 1 : wait) * 1000);
+        if (tap_test) {
+            static const int spots[3][2] = {{500, 300}, {360, 60}, {800, 500}};
+            uint32_t t = plat::millis() - began;
+            if (phase < 3 && t > 2500 + (uint32_t)phase * 2500) {
+                for (int tap = 0; tap < 3; tap++) {
+                    SDL_Event e = {};
+                    e.type = SDL_MOUSEBUTTONDOWN; e.button.windowID = 1; e.button.button = SDL_BUTTON_LEFT;
+                    e.button.x = spots[phase][0]; e.button.y = spots[phase][1]; SDL_PushEvent(&e);
+                    for (int i = 0; i < 5; i++) { lv_timer_handler(); usleep(15000); }
+                    e.type = SDL_MOUSEBUTTONUP; SDL_PushEvent(&e);
+                    for (int i = 0; i < 8; i++) { lv_timer_handler(); usleep(15000); }
+                }
+                for (int i = 0; i < 20; i++) { lv_timer_handler(); usleep(15000); }
+                printf("triple tap %d: page %d\n", phase + 1, app::active_page());
+                fflush(stdout);
+                phase++;
+            }
+            if (phase == 3) return 0;
+            continue;
+        }
         if (!swipe_test) continue;
         // left, left, right, then up and down (which must not change page)
         static const int swipes[7][4] = {{800, 300, 250, 300}, {800, 300, 250, 300}, {250, 300, 800, 300},

@@ -511,7 +511,9 @@ class Icons:
 # The desk display's screens, in the order they sit side by side.
 SCREENS = ("dashboard", "tasks", "markets", "photo", "aquarium", "house")
 # desk: the desk screens; house: only the House screen; both: all of them, side by side
-MODES = ("desk", "house", "both")
+# tap: the desk screens, with the House screen opened and closed by a triple tap
+MODES = ("desk", "house", "both", "tap")
+HIDEABLE = ("tasks", "markets", "photo", "aquarium")  # screens the board can do without
 ROTATE_MIN, ROTATE_MAX = 10, 3600
 
 
@@ -532,6 +534,11 @@ def clean_rotation(raw) -> dict:
 
 def clean_mode(raw) -> str:
     return raw if raw in MODES else "desk"
+
+
+def clean_hidden(raw) -> list[str]:
+    raw = raw if isinstance(raw, list) else []
+    return [name for name in HIDEABLE if name in raw]
 
 
 def register(app, core, web_dir: Path) -> None:
@@ -566,6 +573,7 @@ def register(app, core, web_dir: Path) -> None:
         return {
             **clean_rotation(core.settings.get("rotation")),
             "mode": clean_mode(core.settings.get("mode")),
+            "hidden": clean_hidden(core.settings.get("board_hidden")),
         }
 
     @app.put("/api/display")
@@ -575,6 +583,8 @@ def register(app, core, web_dir: Path) -> None:
         core.settings.set("rotation", rotation)
         if "mode" in body:
             core.settings.set("mode", clean_mode(body["mode"]))
+        if "hidden" in body:
+            core.settings.set("board_hidden", clean_hidden(body["hidden"]))
         return get_display()
 
     @app.put("/api/start")

@@ -112,6 +112,14 @@ class Core:
             or self.cfg["photos"]["drive_folder_id"]
         )
 
+    def calendar_names(self) -> dict:
+        return self.store.get("calendar_names") or {}
+
+    def board_calendars(self) -> set[str]:
+        """Link ids of the calendars the board shows; empty means all of them."""
+        linked = {ical.link_id(url) for url in self.ical_urls()}
+        return set(self.settings.get("board_calendars") or []) & linked
+
     # ---- jobs --------------------------------------------------------------------
 
     def job_weather(self) -> None:
@@ -175,7 +183,9 @@ class Core:
         if not urls:
             self.store.drop("agenda")
             raise Skip("No calendar link added yet")
-        events = ical.fetch(urls, self.tz)
+        names: dict = {}
+        events = ical.fetch(urls, self.tz, names=names)
+        self.store.set("calendar_names", {**self.calendar_names(), **names})
         if self.travel:
             self.travel.annotate(events)
         self.store.set("agenda", events)
@@ -223,6 +233,11 @@ class Core:
         now = datetime.now(self.tz)
         hidden = set() if everything else self.board.desk_hidden()
         events = None if "agenda" in hidden else self.store.get("agenda")
+        only = set() if everything else self.board_calendars()
+        if (
+            events is not None and only
+        ):  # the board shows only the calendars chosen for it
+            events = [e for e in events if only & set(e.get("cals") or only)]
         forecast = weather.view(
             self.store.get("weather"),
             now,
@@ -257,6 +272,7 @@ class Core:
                 "clock": str(self.cfg["display"]["clock_color"]).lower(),
                 "rotation": start.clean_rotation(self.settings.get("rotation")),
                 "mode": start.clean_mode(self.settings.get("mode")),
+                "hidden": start.clean_hidden(self.settings.get("board_hidden")),
             },
             "snow": (
                 []

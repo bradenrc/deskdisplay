@@ -11,10 +11,12 @@ const SCREENS = [
   { id: "aquarium", label: "Aquarium", note: "" },
   { id: "house", label: "House", note: "Home Assistant controls" },
 ];
+const HIDEABLE = ["tasks", "markets", "photo", "aquarium"];  // Home is always there
 const MODES = [
   { id: "desk", label: "Desk: clock, agenda, tasks, markets, photos" },
   { id: "house", label: "House: only the Home Assistant controls" },
   { id: "both", label: "Desk and house: swipe between them" },
+  { id: "tap", label: "Desk, with house controls on a triple tap" },
 ];
 const TIMES = [
   { seconds: 0, label: "Don't change by itself" },
@@ -43,6 +45,10 @@ export default function DisplayDialog({ onClose }: { onClose: () => void }) {
   };
   const off = !rotation || rotation.seconds === 0;
   const mode = rotation?.mode ?? "desk";
+  const hidden = rotation?.hidden ?? [];
+  const hide = (id: string) => setRotation(r => r && {
+    ...r, hidden: hidden.includes(id) ? hidden.filter(s => s !== id) : [...hidden, id],
+  });
   // A time that is not one of the choices (set some other way) is still shown.
   const times = rotation && !TIMES.some(t => t.seconds === rotation.seconds)
     ? [...TIMES, { seconds: rotation.seconds, label: `Every ${rotation.seconds} seconds` }] : TIMES;
@@ -62,9 +68,21 @@ export default function DisplayDialog({ onClose }: { onClose: () => void }) {
             </label>
             {mode !== "desk" && (
               <p className="note">
+                {mode === "tap" && "Tap three times quickly anywhere to open the house controls, and three times on an empty part of them to go back. "}
                 The House screen shows the devices chosen under Home Assistant on
                 the <a href="/setup#house">setup page</a>.
               </p>
+            )}
+            {mode !== "house" && (
+              <fieldset>
+                <legend>Screens on the board</legend>
+                {SCREENS.filter(s => HIDEABLE.includes(s.id)).map(s => (
+                  <label className="check" key={s.id}>
+                    <input type="checkbox" checked={!hidden.includes(s.id)} onChange={() => hide(s.id)} />
+                    <span>{s.label}</span>
+                  </label>
+                ))}
+              </fieldset>
             )}
             <label>Change screen
               <select autoFocus value={rotation.seconds}
@@ -74,7 +92,7 @@ export default function DisplayDialog({ onClose }: { onClose: () => void }) {
             </label>
             <fieldset disabled={off || mode === "house"}>
               <legend>Screens to move through</legend>
-              {SCREENS.filter(s => s.id !== "house" || mode === "both").map(s => (
+              {SCREENS.filter(s => (s.id !== "house" || mode === "both") && !hidden.includes(s.id)).map(s => (
                 <label className="check" key={s.id}>
                   <input type="checkbox" checked={rotation.screens.includes(s.id)} onChange={() => toggle(s.id)} />
                   <span>{s.label}{s.note && <small>{s.note}</small>}</span>

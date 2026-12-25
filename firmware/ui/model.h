@@ -82,7 +82,8 @@ struct Model {
     int tasks_total = 0;  // open tasks in all, which may be more than were sent
     bool market_open = false;
     std::string clock_mode = "sun";  // "sun", "white" or "#rrggbb"
-    std::string mode = "desk";  // desk | house | both: which screens there are
+    std::string mode = "desk";  // desk | house | both | tap: where the House screen is
+    std::vector<std::string> hidden_screens;  // screens this board does without, by name
     int rotate_seconds = 0;  // how long each screen stays up; 0 = stays where it is put
     std::vector<std::string> rotate_screens;  // the screens to move through, by name
     std::vector<Snow> snow;  // empty unless there has been new snow in the last 48 hours

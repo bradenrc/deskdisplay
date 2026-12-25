@@ -108,6 +108,17 @@ every seven days), then create a **Desktop app** client and paste its ID and sec
   `http://127.0.0.1:8080/google/callback?...`; paste that address into the box on the setup page.
 - `tasks.refresh_minutes` (default 5) and `tasks.display_max` (default 40) are in `config.yaml`.
 
+## A board for the whole family
+
+The board can show less than the start page and the `/display` page do, which always show
+everything:
+
+- **Its own calendars.** With more than one calendar linked, the setup page lists them by name
+  with a tick each; only ticked calendars appear on the board (kept as `board_calendars` in
+  `data/settings.json`).
+- **Fewer screens.** Under **Desk display…**, "Screens on the board" switches Tasks, Markets,
+  Photo or Aquarium off for the board.
+
 ## 5. Home Assistant: a House screen
 
 The display can show a **House** screen: lights, switches, thermostats and speakers from Home
@@ -120,7 +131,9 @@ Assistant as large touch tiles, a section at a time.
 3. Name the sections in the order you want them ("Outside Lights, Lamps, Heating, Pool,
    Sonos"), save, then choose a section for each device you want shown.
 4. On the start page, under Customize, **Desk display…** sets what the display is: **Desk**,
-   **House** (only the House screen), or **Desk and house** (swipe between them).
+   **House** (only the House screen), **Desk and house** (swipe between them), or **Desk, with
+   house controls on a triple tap**: three quick taps anywhere open the controls, and three
+   quick taps on an empty part of them go back to the screen you were on.
 
 What a tile does: a switch or light turns on and off with a tap; a dimmable light also has a
 brightness bar; a thermostat has − and + for its target; a speaker has play/pause and a volume

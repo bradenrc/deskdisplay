@@ -281,7 +281,27 @@ def render(core, msg: str = "", err: str = "") -> str:
         parts.append(
             "<p>Linked calendars (the secret part of each link is hidden):</p><p>"
         )
-        parts.append("<br>".join(f"<code>{escape(ical.mask(u))}</code>" for u in links))
+        names = core.calendar_names()
+        chosen = core.board_calendars()
+        if len(links) > 1:
+            parts.append("</p><form method=post action='/setup/calendar/board'><table>")
+            for u in links:
+                lid = ical.link_id(u)
+                ticked = "checked" if not chosen or lid in chosen else ""
+                parts.append(
+                    f"<tr><td><label><input type=checkbox name=cal value={lid} {ticked}> "
+                    f"{escape(names.get(lid) or 'Calendar')}</label><br>"
+                    f"<code>{escape(ical.mask(u))}</code></td></tr>"
+                )
+            parts.append(
+                "</table><p class=muted>Ticked calendars appear on the desk board. The start page "
+                "and the <code>/display</code> page always show all of them.</p>"
+                "<button>Save the board's calendars</button></form><p>"
+            )
+        else:
+            parts.append(
+                "<br>".join(f"<code>{escape(ical.mask(u))}</code>" for u in links)
+            )
         parts.append("</p>")
     parts.append(
         "<p>In Google Calendar open <b>Settings</b>, choose the calendar under "
@@ -433,6 +453,19 @@ def register(app: FastAPI, core) -> None:
         core.settings.set("ical_urls", merged)
         core.runner.trigger("agenda")
         return _back(msg="Calendar link saved. Events appear within a few seconds.")
+
+    @app.post("/setup/calendar/board", include_in_schema=False)
+    def board_calendars(
+        request: Request, cal: list[str] = Form(default=[])
+    ) -> RedirectResponse:
+        _same_site(request)
+        linked = [ical.link_id(url) for url in core.ical_urls()]
+        chosen = [lid for lid in linked if lid in cal]
+        if not chosen:
+            return _back(err="Tick at least one calendar for the board.")
+        # all of them ticked is the same as no choice made
+        core.settings.set("board_calendars", [] if chosen == linked else chosen)
+        return _back(msg="The board's calendars are saved.")
 
     @app.post("/setup/calendar/clear", include_in_schema=False)
     def clear_calendar(request: Request) -> RedirectResponse:

@@ -39,7 +39,7 @@ constexpr uint32_t SETTLE_MS = 3000;  // after a tap, how long before the server
 #define C_CTRL 0x2A2A28        // the control strip along the bottom of a tile
 #define C_CTRL_DOWN 0x3D3D3A
 
-lv_obj_t *rail, *pane, *clock_lbl, *hint;
+lv_obj_t *page, *rail, *pane, *clock_lbl, *hint;
 std::vector<Section> sections;
 std::string shown;  // the server's last answer, so an unchanged house is left alone
 size_t selected = 0;
@@ -304,6 +304,7 @@ bool finger_down() {
 namespace house {
 
 void build(lv_obj_t* t) {
+    page = t;
     clock_lbl = make_label(t, &font_text_40, C_MUTED);
     lv_obj_set_pos(clock_lbl, 24, 24);
     rail = make_box(t);
@@ -328,6 +329,8 @@ void build(lv_obj_t* t) {
 #endif
     lv_obj_add_flag(hint, LV_OBJ_FLAG_HIDDEN);
 }
+
+bool blank(lv_obj_t* touched) { return !touched || touched == pane || touched == rail || touched == page; }
 
 void tick(bool active) {
     if (!active) return;
